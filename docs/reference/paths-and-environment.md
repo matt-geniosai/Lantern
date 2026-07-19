@@ -57,6 +57,9 @@ Temporal is submitted as an ephemeral launchd job when `lantern up` runs.
 
 Orchestrator uses repo root; branch name equals session ID.
 
+Skill sync also populates per-agent skills dirs at the repo root alongside the worktree layout above:
+`.claude/skills/`, `.kimi/skills/`, `.gemini/skills/`, `.codex/skills/`, `.grok/skills/`.
+
 ## Per-Agent Environment
 
 Set by `startwork` before launching each agent:
@@ -76,6 +79,7 @@ Set by `startwork` before launching each agent:
 | `PATH` | All | Must include `~/.lantern/bin` and `~/.local/bin` |
 | `DEVORCH_SESSION` | `stopwork`, agent tooling | Session auto-detection |
 | `RUST_LOG` | Relay | Tracing filter, such as `info` or `lantern=debug` |
+| `LANTERN_SKILLS_DIR` | `startwork` (skills sync) | Override the global skills source dir (default `~/.claude/skills`) |
 
 ## Devorch Config
 
@@ -94,6 +98,7 @@ Runtime MCP configuration belongs in the agent CLI settings and should point to 
 | `agy` | PATH | Agent CLI |
 | `codex` | PATH | Agent CLI |
 | `kimi` | PATH | Agent CLI |
+| `grok` | PATH | Agent CLI |
 | `git` | PATH | Worktree management |
 | `temporal` | PATH, commonly Homebrew (`brew install temporal`) | Temporal CLI |
 

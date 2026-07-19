@@ -88,10 +88,11 @@ enum Commands {
     /// Launch a new squad workspace (dumb launcher)
     ///
     /// Positional args match legacy startwork: `[name] [number] [agent]`
-    /// e.g. `startwork kimi` or `startwork m7-navi 40 claude`
+    /// e.g. `startwork kimi` or `startwork m7-navi 40 claude` or `startwork demo 1 grok`
     Startwork {
         positionals: Vec<String>,
-        /// Agent CLI family (overrides trailing agent arg)
+        /// Agent CLI family: claude | codex | gemini (agy/agi) | kimi | goose | grok
+        /// (overrides trailing agent arg)
         #[arg(long)]
         agent: Option<String>,
         /// Skip initialization prompts

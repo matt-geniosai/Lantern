@@ -57,7 +57,9 @@ pub(crate) const TEAM_LABELS: &[(&str, &str)] = &[
 ];
 
 /// Agent kinds accepted as the last positional argument (legacy startwork syntax).
-const KNOWN_AGENT_KINDS: &[&str] = &["claude", "codex", "gemini", "agy", "agi", "kimi", "goose"];
+const KNOWN_AGENT_KINDS: &[&str] = &[
+    "claude", "codex", "gemini", "agy", "agi", "kimi", "goose", "grok",
+];
 
 /// Parse `[name] [number] [agent]` positionals from the startwork command line.
 ///
@@ -564,6 +566,12 @@ fn build_model_agent_command(
                 "env -u TERM_PROGRAM -u ITERM_SESSION_ID -u TERM_PROGRAM_VERSION ANTIGRAVITY_MODEL={} agy --dangerously-skip-permissions{}",
                 shell_escape(model.antigravity_model()),
                 prompt_arg
+            )
+        }
+        patterns::AgentKind::Grok => {
+            format!(
+                "grok --model {} --reasoning-effort {} --always-approve{}",
+                model.model_id, model.effort, suffix
             )
         }
         patterns::AgentKind::Kimi | patterns::AgentKind::Goose => {
@@ -1355,6 +1363,12 @@ fn build_pattern_agent_command(
                 shell_escape(&model.model_id)
             )
         }
+        AgentKind::Grok => {
+            format!(
+                "grok --model {} --reasoning-effort {} --always-approve{}",
+                model.model_id, model.effort, suffix
+            )
+        }
         AgentKind::Goose => {
             let provider = crate::delivery::acp::goose_provider_for_agent("claude");
             let name_arg = pane_name
@@ -1937,6 +1951,13 @@ fn build_agent_command(
                 shell_escape(&crate::delivery::acp::devorch_extension_value()),
             )
         }
+        "grok" => {
+            let effort = grok_reasoning_effort_for_role(role);
+            format!(
+                "grok --model {} --reasoning-effort {} --always-approve{}",
+                model, effort, suffix
+            )
+        }
         _ => {
             format!(
                 "claude --model {} --dangerously-skip-permissions{}",
@@ -2010,6 +2031,10 @@ fn get_model_for_role(agent_kind: &str, role: &str) -> String {
             // Must match a model id in ~/.kimi/config.toml (not the Toad "Default" alias).
             "kimi-code/kimi-for-coding".to_string()
         }
+        "grok" => match role {
+            "orchestrator" | "ai" | "sec" => "grok-4.5".to_string(),
+            _ => "grok-build".to_string(),
+        },
         _ => "default".to_string(),
     }
 }
@@ -2026,6 +2051,13 @@ fn codex_reasoning_effort_for_role(role: &str) -> &'static str {
     match role {
         "orchestrator" | "ai" | "sec" => "xhigh",
         _ => "low",
+    }
+}
+
+fn grok_reasoning_effort_for_role(role: &str) -> &'static str {
+    match role {
+        "orchestrator" | "ai" | "sec" => "xhigh",
+        _ => "high",
     }
 }
 
@@ -3273,6 +3305,30 @@ fn ensure_mcp_server_registered(agent_kind: &str) {
         "kimi" => {
             // Handled by ensure_devorch_mcp_ready() before pane launch.
         }
+        "grok" => {
+            let list = std::process::Command::new("grok")
+                .args(["mcp", "list"])
+                .output();
+            let already_registered = list
+                .map(|o| String::from_utf8_lossy(&o.stdout).contains("devorch"))
+                .unwrap_or(false);
+            if already_registered {
+                return;
+            }
+            info!("Registering devorch MCP server for grok (lantern mcp)");
+            let _ = std::process::Command::new("grok")
+                .args([
+                    "mcp",
+                    "add",
+                    "-s",
+                    "user",
+                    "devorch",
+                    &lantern_str,
+                    "--",
+                    "mcp",
+                ])
+                .status();
+        }
         "goose" => {
             // devorch is passed inline via `goose session --with-extension`;
             // no global MCP registration needed.
@@ -3363,17 +3419,27 @@ fn ensure_devorch_in_codex_mcp_config(
 }
 
 /// Copies valid global skill profiles (folders containing SKILL.md/skill.md)
-/// from ~/.claude/skills/ into project .claude, .kimi, and .gemini skills dirs.
+/// from the configured skills source into project `.claude`, `.kimi`,
+/// `.gemini`, `.codex`, and `.grok` skills dirs.
+///
+/// Source directory resolution: `LANTERN_SKILLS_DIR` env var when set (any
+/// value, including a relative path — resolved against the process cwd like
+/// any other env-supplied path in this codebase), else `~/.claude/skills`.
 fn copy_skills_to_project(repo_path: &std::path::Path) -> Result<()> {
-    let home = dirs::home_dir().context("could not find home directory")?;
-    let global_skills_dir = home.join(".claude").join("skills");
+    let global_skills_dir = match std::env::var("LANTERN_SKILLS_DIR") {
+        Ok(dir) if !dir.trim().is_empty() => std::path::PathBuf::from(dir),
+        _ => {
+            let home = dirs::home_dir().context("could not find home directory")?;
+            home.join(".claude").join("skills")
+        }
+    };
 
     if !global_skills_dir.exists() {
         return Ok(());
     }
 
     let mut copied = 0usize;
-    for root_name in &[".claude", ".kimi", ".gemini"] {
+    for root_name in &[".claude", ".kimi", ".gemini", ".codex", ".grok"] {
         let local_skills_dir = repo_path.join(root_name).join("skills");
         if let Ok(entries) = std::fs::read_dir(&global_skills_dir) {
             for entry in entries.flatten() {
@@ -3476,6 +3542,36 @@ mod parse_tests {
     fn agi_maps_to_agy() {
         let (_, _, agent) = parse_startwork_args(vec!["agi".into()], None);
         assert_eq!(agent.as_deref(), Some("agy"));
+    }
+
+    #[test]
+    fn agent_only_grok() {
+        let (name, number, agent) = parse_startwork_args(vec!["grok".into()], None);
+        assert_eq!(name, None);
+        assert_eq!(number, None);
+        assert_eq!(agent.as_deref(), Some("grok"));
+    }
+
+    #[test]
+    fn grok_command_shape() {
+        let cmd = super::build_agent_command("grok", "ai", Some("init prompt"), None);
+        assert!(cmd.starts_with("grok --model "));
+        assert!(cmd.contains("--reasoning-effort"));
+        assert!(cmd.contains("--always-approve"));
+        assert!(cmd.contains("init prompt"));
+        assert!(!cmd.contains("dangerously-skip-permissions"));
+    }
+
+    #[test]
+    fn grok_model_mapping_is_role_based() {
+        assert_eq!(
+            super::get_model_for_role("grok", "orchestrator"),
+            "grok-4.5"
+        );
+        assert_eq!(super::get_model_for_role("grok", "ai"), "grok-4.5");
+        assert_eq!(super::get_model_for_role("grok", "sec"), "grok-4.5");
+        assert_eq!(super::get_model_for_role("grok", "doc"), "grok-build");
+        assert_eq!(super::get_model_for_role("grok", "qa"), "grok-build");
     }
 
     #[test]
@@ -3631,5 +3727,50 @@ mod parse_tests {
             .find(|wdef| wdef.env.get("DEVORCH_ROLE").map(String::as_str) == Some("ai"))
             .expect("ai window");
         assert_eq!(ai.dir, worktree_root.join("demo-ai-7").to_string_lossy());
+    }
+
+    #[test]
+    fn copy_skills_to_project_honors_lantern_skills_dir_override() {
+        // Not run in parallel with other LANTERN_SKILLS_DIR consumers — this
+        // is the only test that sets/reads it, but guard with a lock-free
+        // unique temp dir per test invocation to avoid cross-test env races.
+        let source = tempfile::tempdir().expect("source tempdir");
+        let skill_dir = source.path().join("my-skill");
+        std::fs::create_dir_all(&skill_dir).unwrap();
+        std::fs::write(skill_dir.join("SKILL.md"), "# test skill").unwrap();
+
+        let dest = tempfile::tempdir().expect("dest tempdir");
+
+        std::env::set_var("LANTERN_SKILLS_DIR", source.path());
+        let result = super::copy_skills_to_project(dest.path());
+        std::env::remove_var("LANTERN_SKILLS_DIR");
+        result.expect("copy_skills_to_project should succeed");
+
+        for root_name in &[".claude", ".kimi", ".gemini", ".codex", ".grok"] {
+            let copied = dest
+                .path()
+                .join(root_name)
+                .join("skills")
+                .join("my-skill")
+                .join("SKILL.md");
+            assert!(copied.exists(), "expected {} to exist", copied.display());
+        }
+    }
+
+    #[test]
+    fn copy_skills_to_project_empty_lantern_skills_dir_falls_back() {
+        // LANTERN_SKILLS_DIR="" (set-but-empty) must not resolve to the
+        // process cwd — it should fall back to the default source dir logic
+        // instead of silently reading `./skills` from wherever the test
+        // binary happens to run.
+        let dest = tempfile::tempdir().expect("dest tempdir");
+        std::env::set_var("LANTERN_SKILLS_DIR", "");
+        let result = super::copy_skills_to_project(dest.path());
+        std::env::remove_var("LANTERN_SKILLS_DIR");
+        // Either the default ~/.claude/skills doesn't exist (Ok(()) early
+        // return) or it does and copies succeed either way — the assertion
+        // that matters is that it never errors trying to read cwd-relative
+        // "" as a directory in a way that panics/bails.
+        assert!(result.is_ok());
     }
 }

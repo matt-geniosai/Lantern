@@ -82,7 +82,7 @@ lantern startwork [name] [number] [--agent TYPE] [--no-init]
 |-----------------|----------|---------|-------------|
 | `name` | No | Repo directory name | Project slug |
 | `number` | No | Next available slot | Session slot number |
-| `--agent` | No | `claude` | Agent CLI: `claude`, `agy`, `codex`, `kimi` |
+| `--agent` | No | `claude` | Agent CLI: `claude`, `agy`, `codex`, `kimi`, `goose`, `grok` |
 | `--no-init` | No | false | Skip startup prompts |
 
 **Session ID:** `{name}-{number}`

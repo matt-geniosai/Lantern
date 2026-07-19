@@ -20,6 +20,7 @@ pub enum AgentKind {
     Gemini,
     Kimi,
     Goose,
+    Grok,
 }
 
 impl AgentKind {
@@ -32,6 +33,7 @@ impl AgentKind {
             AgentKind::Gemini => "agy",
             AgentKind::Kimi => "kimi",
             AgentKind::Goose => "goose",
+            AgentKind::Grok => "grok",
         }
     }
 
@@ -45,6 +47,7 @@ impl AgentKind {
             "gemini" | "agy" | "agi" => Some(AgentKind::Gemini),
             "kimi" => Some(AgentKind::Kimi),
             "goose" => Some(AgentKind::Goose),
+            "grok" => Some(AgentKind::Grok),
             _ => None,
         }
     }
@@ -136,6 +139,8 @@ pub fn executor_model_menu() -> Vec<ModelChoice> {
             "high",
             "Gemini 3.1 Pro (High)",
         ),
+        ModelChoice::new(AgentKind::Grok, "grok-build", "high", "Grok Build High"),
+        ModelChoice::new(AgentKind::Grok, "grok-4.5", "high", "Grok 4.5 High"),
     ]
 }
 
@@ -159,6 +164,7 @@ pub fn orchestrator_model_menu() -> Vec<ModelChoice> {
             "xhigh",
             "Opus 4.8 XHIGH",
         ),
+        ModelChoice::new(AgentKind::Grok, "grok-4.5", "xhigh", "Grok 4.5 XHIGH"),
     ]
 }
 
@@ -482,6 +488,10 @@ fn team_role_model(agent: AgentKind, role: &str) -> ModelChoice {
         },
         AgentKind::Kimi => ("kimi-code/kimi-for-coding", "medium"),
         AgentKind::Goose => ("opus", "medium"),
+        AgentKind::Grok => match role {
+            "orch" | "ai" | "sec" => ("grok-4.5", "xhigh"),
+            _ => ("grok-build", "high"),
+        },
     };
     ModelChoice::new(agent, model_id, effort, role)
 }
@@ -591,5 +601,31 @@ mod tests {
 
     fn default_test_model() -> ModelChoice {
         executor_model_menu().into_iter().next().unwrap()
+    }
+
+    #[test]
+    fn agent_kind_parses_grok() {
+        assert_eq!(AgentKind::parse("grok"), Some(AgentKind::Grok));
+        assert_eq!(AgentKind::parse("GROK"), Some(AgentKind::Grok));
+        assert_eq!(AgentKind::Grok.as_str(), "grok");
+    }
+
+    #[test]
+    fn executor_menu_includes_grok_entries() {
+        let menu = executor_model_menu();
+        assert!(menu.iter().any(|m| m.label == "Grok Build High"
+            && m.model_id == "grok-build"
+            && m.effort == "high"));
+        assert!(menu
+            .iter()
+            .any(|m| m.label == "Grok 4.5 High" && m.model_id == "grok-4.5" && m.effort == "high"));
+    }
+
+    #[test]
+    fn orchestrator_menu_includes_grok_xhigh() {
+        let menu = orchestrator_model_menu();
+        assert!(menu.iter().any(|m| m.label == "Grok 4.5 XHIGH"
+            && m.model_id == "grok-4.5"
+            && m.effort == "xhigh"));
     }
 }

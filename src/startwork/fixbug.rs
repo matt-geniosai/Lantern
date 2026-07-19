@@ -182,6 +182,12 @@ fn build_fixer_command(model: &ModelChoice, init: &str, pane_name: &str) -> Stri
                 super::shell_escape(init)
             )
         }
+        AgentKind::Grok => {
+            format!(
+                "grok --model {} --reasoning-effort {} --always-approve{}",
+                model.model_id, model.effort, suffix
+            )
+        }
         // Claude (and any other fallback) — same shape as the legacy grid's
         // claude branch, but with the fixer's own picked model id.
         _ => format!(
@@ -461,5 +467,18 @@ mod tests {
         assert_eq!(branch_slug("https://github.com/org/repo/issues/123"), "123");
         assert_eq!(branch_slug("42"), "42");
         assert_eq!(branch_slug("PAL-123"), "pal-123");
+    }
+
+    #[test]
+    fn grok_fixer_command_uses_grok_not_claude_fallback() {
+        let model = crate::startwork::patterns::executor_model_menu()
+            .into_iter()
+            .find(|m| m.agent == AgentKind::Grok)
+            .expect("grok entry present in executor menu");
+        let cmd = build_fixer_command(&model, "fix it", "pane-1");
+        assert!(cmd.starts_with("grok --model "));
+        assert!(cmd.contains("--reasoning-effort"));
+        assert!(cmd.contains("--always-approve"));
+        assert!(!cmd.contains("claude"));
     }
 }

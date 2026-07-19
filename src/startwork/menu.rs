@@ -142,10 +142,12 @@ fn resolve_interactive() -> Result<PatternConfig> {
                 menu_row("Claude", "Claude Code CLI"),
                 menu_row("Codex", "OpenAI Codex CLI"),
                 menu_row("Gemini", "Antigravity (agy) CLI"),
+                menu_row("Grok", "Grok Build TUI"),
             ];
             let agent = match select_index("Agent:", agent_rows)? {
                 1 => AgentKind::Codex,
                 2 => AgentKind::Gemini,
+                3 => AgentKind::Grok,
                 _ => AgentKind::Claude,
             };
             Ok(PatternConfig::team(agent))

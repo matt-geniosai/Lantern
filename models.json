@@ -1,10 +1,11 @@
 {
   "manifest_version": 1,
-  "updated": "2026-07-07",
+  "updated": "2026-07-19",
   "frontier": {
     "claude": "claude-fable-5",
     "openai": "gpt-5.5",
-    "gemini": "gemini-3.1-pro"
+    "gemini": "gemini-3.1-pro",
+    "xai": "grok-4.5"
   },
   "models": [
     {
@@ -57,6 +58,20 @@
       "tier": "executor"
     },
     {
+      "label": "Grok Build High",
+      "agent": "grok",
+      "model_id": "grok-build",
+      "effort": "high",
+      "tier": "executor"
+    },
+    {
+      "label": "Grok 4.5 High",
+      "agent": "grok",
+      "model_id": "grok-4.5",
+      "effort": "high",
+      "tier": "executor"
+    },
+    {
       "label": "Fable 5 XHIGH",
       "agent": "claude",
       "model_id": "claude-fable-5",
@@ -67,6 +82,13 @@
       "label": "Opus 4.8 XHIGH",
       "agent": "claude",
       "model_id": "claude-opus-4-8",
+      "effort": "xhigh",
+      "tier": "orchestrator"
+    },
+    {
+      "label": "Grok 4.5 XHIGH",
+      "agent": "grok",
+      "model_id": "grok-4.5",
       "effort": "xhigh",
       "tier": "orchestrator"
     }

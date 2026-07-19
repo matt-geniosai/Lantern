@@ -60,7 +60,7 @@ The legacy 9-pane grid: 3 columns (orch+input, then two 4-pane columns). All pan
 
 **Flags:**
 - `--pattern team`
-- `--agent claude|codex|gemini` (default: claude)
+- `--agent claude|codex|gemini|kimi|goose|grok` (default: claude)
 
 **Layout:** 3 columns (33/33/34 weight)
 - Column 1: `orch`, `inp`
@@ -120,10 +120,13 @@ Targeted single-pane fix: 100% fixer worktree + input router stacked below.
 5. GPT 5.3 Codex Spark — `gpt-5.3-codex-spark` @ medium
 6. Gemini 3.5 Flash (High) — `gemini-3.5-flash` @ high
 7. Gemini 3.1 Pro (High) — `gemini-3.1-pro` @ high
+8. Grok Build High — `grok-build` @ high
+9. Grok 4.5 High — `grok-4.5` @ high
 
 **Orchestrator Menu** (first entry is default):
 1. Fable 5 XHIGH — `claude-fable-5` @ xhigh
 2. Opus 4.8 XHIGH — `claude-opus-4-8` @ xhigh
+3. Grok 4.5 XHIGH — `grok-4.5` @ xhigh
 
 ### Interaction Modes
 
@@ -151,6 +154,18 @@ The `models.json` manifest at the repo root is canon; `src/models_registry.rs` k
 - Manual refresh: `lantern models sync` (or `--sync`); `lantern models` shows compiled-in vs cached
 - Weekly GitHub Action (`models-manifest.yml`) scrapes public model docs and PRs manifest updates
 - Menus prefer the cached manifest and fall back to the compiled-in table
+- **Cache shadowing**: a stale `~/.lantern/data/models_cache.json` from before a `models.json` change
+  wins over the freshly compiled-in menu tables with no version check. After adding/removing menu
+  entries in `models.json`, run `lantern models sync` (or delete the cache file) on any machine that
+  already synced once, or the new entries won't appear in menus.
+
+### Skills Sync
+
+`startwork` copies valid global skill profiles (folders containing `SKILL.md`/`skill.md`) into each new
+worktree's per-agent skills directories:
+- Destination roots: `.claude/skills`, `.kimi/skills`, `.gemini/skills`, `.codex/skills`, `.grok/skills`
+- Source: `LANTERN_SKILLS_DIR` env var when set (falls back to the default below if unset or empty),
+  else `~/.claude/skills`
 
 ## Key Commands
 

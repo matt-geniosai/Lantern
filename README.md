@@ -20,7 +20,7 @@ See [ROADMAP.md](ROADMAP.md) for the stable/experimental boundary and near-term 
 - macOS with iTerm2 for full squad launching
 - git
 - Temporal CLI for local workflow diagnostics (`brew install temporal`)
-- At least one supported agent CLI on PATH: `claude`, `codex`, `agy`, or `kimi`
+- At least one supported agent CLI on PATH: `claude`, `codex`, `agy`, `kimi`, or `grok`
 - Rust stable toolchain for source builds and local development
 
 ## Five-Minute Smoke Test
@@ -75,12 +75,13 @@ lantern stopwork myproject-99
 Traditional 9-pane grid: orchestrator, AI, data, platform, docs, security, ops, UI, QA, plus an input router. All panes run the same agent CLI family.
 
 ```bash
-# Interactive: menu prompts for agent (Claude/Codex/Gemini)
+# Interactive: menu prompts for agent (Claude/Codex/Gemini/Grok)
 lantern startwork myproject 99
 
 # Non-interactive: specify agent
 lantern startwork myproject 99 --pattern team --agent claude
 lantern startwork myproject 99 --pattern team --agent codex
+lantern startwork myproject 99 --pattern team --agent grok
 ```
 
 #### 2. Executor
@@ -132,17 +133,20 @@ All patterns use one of these model menus:
 - GPT 5.3 Codex Spark — `gpt-5.3-codex-spark` @ medium effort
 - Gemini 3.5 Flash (High) — `gemini-3.5-flash` @ high effort
 - Gemini 3.1 Pro (High) — `gemini-3.1-pro` @ high effort
+- Grok Build High — `grok-build` @ high effort
+- Grok 4.5 High — `grok-4.5` @ high effort
 
 **Orchestrator models** (default: **Fable 5 XHIGH**):
 - Fable 5 XHIGH — `claude-fable-5` @ xhigh effort
 - Opus 4.8 XHIGH — `claude-opus-4-8` @ xhigh effort
+- Grok 4.5 XHIGH — `grok-4.5` @ xhigh effort
 
 Specify models by label or model ID: `--model "Sonnet 5 High"` or `--model claude-sonnet-5`. Interactive menus show labels; non-interactive flags accept both.
 
 ### Flags Reference
 
 - `--pattern <team|executor|simple|fixbug>`: Choose launch pattern. Skips interactive menus if set.
-- `--agent <claude|codex|gemini>`: Agent CLI family (Team pattern only).
+- `--agent <claude|codex|gemini|kimi|goose|grok>`: Agent CLI family (Team pattern only).
 - `--model <label|id>`: Model for executor/worker/fixer panes.
 - `--orch-model <label|id>`: Orchestrator model (Simple pattern only).
 - `--workers <1-10>`: Worker count (Simple pattern only, default 4).
@@ -150,6 +154,13 @@ Specify models by label or model ID: `--model "Sonnet 5 High"` or `--model claud
 - `--no-init`: Skip initialization prompts.
 
 Use a disposable repository and high slot number for first tests. Full launch requires iTerm2's Python API and the selected agent CLI to be configured locally.
+
+### Skills Sync
+
+Every launch copies valid global skill profiles (folders containing `SKILL.md`/`skill.md`) into the new
+worktree's per-agent skills directories (`.claude/skills`, `.kimi/skills`, `.gemini/skills`,
+`.codex/skills`, `.grok/skills`). The source directory defaults to `~/.claude/skills`; set
+`LANTERN_SKILLS_DIR` to point at a different global skills source.
 
 ## Documentation
 
