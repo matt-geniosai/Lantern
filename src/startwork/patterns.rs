@@ -281,11 +281,15 @@ impl PatternConfig {
             })
             .collect();
 
+        // Row names double as the handoff keys `iterm_launch.py` uses to look
+        // up startup commands and to key its returned session map, so they
+        // must equal `iterm_role_key(DEVORCH_ROLE)` for each pane —
+        // "orchestrator"/"input", not the GRID_ORDER short names.
         let layout = LayoutSpec {
             columns: vec![
                 LayoutColumn {
                     weight: 33,
-                    rows: vec!["orch".to_string(), "inp".to_string()],
+                    rows: vec!["orchestrator".to_string(), "input".to_string()],
                 },
                 LayoutColumn {
                     weight: 33,
@@ -518,7 +522,7 @@ mod tests {
         let roles: Vec<&str> = cfg.roles.iter().map(|r| r.role.as_str()).collect();
         assert_eq!(roles, GRID_ORDER.to_vec());
         assert_eq!(cfg.layout.columns.len(), 3);
-        assert_eq!(cfg.layout.columns[0].rows, vec!["orch", "inp"]);
+        assert_eq!(cfg.layout.columns[0].rows, vec!["orchestrator", "input"]);
     }
 
     #[test]

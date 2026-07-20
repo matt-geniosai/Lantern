@@ -3632,4 +3632,63 @@ mod parse_tests {
             .expect("ai window");
         assert_eq!(ai.dir, worktree_root.join("demo-ai-7").to_string_lossy());
     }
+
+    #[test]
+    fn team_layout_rows_match_window_def_iterm_keys() {
+        // `iterm_launch.py` keys both its pane map and its startup-command
+        // lookups by the LayoutSpec row names, while the Rust side keys the
+        // handoff maps by `iterm_role_key(DEVORCH_ROLE)`. If these sets drift
+        // apart, the mismatched panes are created but never receive their
+        // startup command and register with an empty pane_id — the ORCH/INPUT
+        // dead-pane bug.
+        let repo = std::path::PathBuf::from("/tmp/devorch-repo");
+        let worktree_root = repo.join(".claude").join("worktrees").join("demo-7");
+        let orch_worktree = super::orchestrator_worktree_path(&worktree_root, "demo-7");
+        let runtime_identity = super::RuntimeIdentityEnv::new(
+            &repo,
+            "repo-demo",
+            "default",
+            super::DEVORCH_DEFAULT_TASK_QUEUE,
+        );
+
+        let defs = super::build_window_defs(
+            &repo,
+            &worktree_root,
+            &orch_worktree,
+            Some("claude"),
+            true,
+            "demo",
+            7,
+            "demo-7",
+            "run-1",
+            &runtime_identity,
+            "team",
+        );
+
+        let mut window_keys: Vec<String> = defs
+            .iter()
+            .map(|wdef| {
+                let role = wdef
+                    .env
+                    .get("DEVORCH_ROLE")
+                    .map(String::as_str)
+                    .expect("every team pane sets DEVORCH_ROLE");
+                super::iterm_role_key(role).to_string()
+            })
+            .collect();
+        window_keys.sort();
+
+        let team = crate::startwork::patterns::PatternConfig::team(
+            crate::startwork::patterns::AgentKind::Claude,
+        );
+        let mut layout_rows: Vec<String> = team
+            .layout
+            .columns
+            .iter()
+            .flat_map(|c| c.rows.iter().cloned())
+            .collect();
+        layout_rows.sort();
+
+        assert_eq!(window_keys, layout_rows);
+    }
 }
