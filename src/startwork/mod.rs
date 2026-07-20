@@ -175,6 +175,7 @@ async fn launch_executor(
     // Fail fast before any worktree/branch side effects if the layout helper
     // is missing (e.g. binary updated without reinstalling the scripts).
     crate::terminal::locate_script("iterm_executor.py")?;
+    crate::terminal::ensure_iterm2_ready().await?;
     let repo = find_git_repo()?;
     ensure_squad_services();
     let repo_name = repo
@@ -636,6 +637,7 @@ async fn launch_team(
     no_init: bool,
     pattern_slug: &str,
 ) -> Result<()> {
+    crate::terminal::ensure_iterm2_ready().await?;
     let repo = find_git_repo()?;
     ensure_squad_services();
     let repo_name = repo
@@ -992,6 +994,7 @@ async fn launch_simple(
     // Fail fast before any worktree/branch side effects if the layout helper
     // is missing (e.g. binary updated without reinstalling the scripts).
     crate::terminal::locate_script("iterm_launch_pattern.py")?;
+    crate::terminal::ensure_iterm2_ready().await?;
     let repo = find_git_repo()?;
     ensure_squad_services();
     let repo_name = repo

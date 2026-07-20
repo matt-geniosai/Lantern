@@ -3,6 +3,7 @@
 use crate::types::TerminalTarget;
 
 pub mod iterm;
+pub use iterm::ensure_iterm2_ready;
 pub use iterm::locate_script;
 
 /// Close the squad window for a devorch session ID (iTerm2 only).

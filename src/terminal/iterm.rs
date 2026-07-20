@@ -37,6 +37,71 @@ pub fn locate_script(name: &str) -> Result<PathBuf> {
     )
 }
 
+/// Ensure iTerm2 is running and its Python API is accepting connections.
+///
+/// Launches the app when it isn't running (`open -a iTerm`), then probes the
+/// Python API until it answers — a running app responds on the first try, a
+/// cold launch needs a few seconds. Errors carry the remediation: install
+/// iTerm2 when the app is missing, enable the Python API when it never
+/// answers.
+pub async fn ensure_iterm2_ready() -> Result<()> {
+    let running = Command::new("pgrep")
+        .args(["-x", "iTerm2"])
+        .output()
+        .await
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if !running {
+        let open = Command::new("open")
+            .args(["-a", "iTerm"])
+            .output()
+            .await
+            .context("failed to run `open -a iTerm`")?;
+        if !open.status.success() {
+            anyhow::bail!(
+                "iTerm2 is not installed ({}). Install it from https://iterm2.com or `brew install --cask iterm2`, then enable iTerm2 → Settings → General → Magic → 'Enable Python API'.",
+                String::from_utf8_lossy(&open.stderr).trim()
+            );
+        }
+        tracing::info!("iTerm2 was not running — launched it");
+    }
+
+    const PROBE: &str = r#"
+import iterm2
+
+async def main(connection):
+    await iterm2.async_get_app(connection)
+
+iterm2.run_until_complete(main)
+"#;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    loop {
+        let probe = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            Command::new("python3").args(["-c", PROBE]).output(),
+        )
+        .await;
+        let last_err = match probe {
+            Ok(Ok(output)) if output.status.success() => return Ok(()),
+            Ok(Ok(output)) => String::from_utf8_lossy(&output.stderr)
+                .lines()
+                .rev()
+                .map(str::trim)
+                .find(|l| !l.is_empty())
+                .unwrap_or("connection failed")
+                .to_string(),
+            Ok(Err(e)) => e.to_string(),
+            Err(_) => "probe timed out".to_string(),
+        };
+        if std::time::Instant::now() >= deadline {
+            anyhow::bail!(
+                "iTerm2 is running but its Python API did not answer within 30s ({last_err}). Enable it via iTerm2 → Settings → General → Magic → 'Enable Python API', then retry."
+            );
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+}
+
 /// Capture visible text from an iTerm2 session by ID.
 pub async fn capture_text(iterm_session_id: &str) -> Result<String> {
     let script = r#"
