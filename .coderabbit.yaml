@@ -1,3 +1,4 @@
+# Review every update to an open PR without an automatic commit-count pause.
 reviews:
   auto_review:
     enabled: true
